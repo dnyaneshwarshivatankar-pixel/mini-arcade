@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library Dashboard</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-success shadow-sm">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="{{ url_for('index') }}"
+          >Library Manager</a
+        >
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#nav"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="nav">
+          <ul class="navbar-nav ms-auto">
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('index', section='books') }}"
+                >Books</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="{{ url_for('index', section='students') }}"
+                >Students</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="{{ url_for('index', section='issues') }}"
+                >Issue &amp; Return</a
+              >
+            </li>
+            <li class="nav-item">
+              <a class="nav-link active" href="{{ url_for('dashboard') }}"
+                >Dashboard</a
+              >
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container py-4">
+      <h1 class="h4 mb-3">Library analytics</h1>
+
+      <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+          <div class="card text-bg-success h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.copies }}</div>
+              <div>Total books (copies)</div>
+              <small>{{ stats.titles }} titles</small>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-primary h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.students }}</div>
+              <div>Total students</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-info h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.available }}</div>
+              <div>Available books</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-warning h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.issued }}</div>
+              <div>Currently issued</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-secondary h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.returned }}</div>
+              <div>Returned books</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-danger h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">{{ stats.overdue }}</div>
+              <div>Overdue books</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card text-bg-dark h-100 border-0 shadow-sm">
+            <div class="card-body">
+              <div class="h2 mb-0">₹{{ stats.fine }}</div>
+              <div>Fine collected</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+              Books by category
+            </div>
+            <div class="card-body"><canvas id="catChart"></canvas></div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+              Book availability (copies)
+            </div>
+            <div class="card-body"><canvas id="availChart"></canvas></div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+              Monthly book issues
+            </div>
+            <div class="card-body"><canvas id="issueChart"></canvas></div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+              Monthly book returns
+            </div>
+            <div class="card-body"><canvas id="returnChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+      const palette = ["#198754", "#0d6efd", "#ffc107", "#dc3545", "#6f42c1", "#20c997", "#fd7e14", "#6c757d"];
+
+      new Chart(document.getElementById("catChart"), {
+        type: "pie",
+        data: { labels: {{ cat_labels|tojson }},
+                datasets: [{ data: {{ cat_counts|tojson }}, backgroundColor: palette }] }
+      });
+
+      new Chart(document.getElementById("availChart"), {
+        type: "doughnut",
+        data: { labels: ["Available", "Issued"],
+                datasets: [{ data: {{ availability|tojson }}, backgroundColor: ["#198754", "#dc3545"] }] }
+      });
+
+      new Chart(document.getElementById("issueChart"), {
+        type: "bar",
+        data: { labels: {{ issue_labels|tojson }},
+                datasets: [{ label: "Books issued", data: {{ issue_counts|tojson }}, backgroundColor: "#0d6efd" }] },
+        options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      new Chart(document.getElementById("returnChart"), {
+        type: "line",
+        data: { labels: {{ return_labels|tojson }},
+                datasets: [{ label: "Books returned", data: {{ return_counts|tojson }}, borderColor: "#198754", tension: 0.3, fill: false }] },
+        options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+    </script>
+  </body>
+</html>

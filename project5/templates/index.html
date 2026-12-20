@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+{% macro pager(section, page, pages, total, url_args) %}
+<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+  <small class="text-muted">{{ total }} record(s) · page {{ page }} of {{ pages }}</small>
+  <nav>
+    <ul class="pagination mb-0">
+      <li class="page-item {{ 'disabled' if page <= 1 }}">
+        <a class="page-link" href="{{ url_for('index', section=section, page=page-1, **url_args) }}">Previous</a>
+      </li>
+      {% for p in range(1, pages + 1) %}
+        <li class="page-item {{ 'active' if p == page }}">
+          <a class="page-link" href="{{ url_for('index', section=section, page=p, **url_args) }}">{{ p }}</a>
+        </li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if page >= pages }}">
+        <a class="page-link" href="{{ url_for('index', section=section, page=page+1, **url_args) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+{% endmacro %}
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-success shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">Library Manager</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link {{ 'active' if section == 'books' }}" href="{{ url_for('index', section='books') }}">Books</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if section == 'students' }}" href="{{ url_for('index', section='students') }}">Students</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if section == 'issues' }}" href="{{ url_for('index', section='issues') }}">Issue &amp; Return</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-4">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  {# =============================== BOOKS =============================== #}
+  {% if section == 'books' %}
+  <h1 class="h4 mb-3">Books</h1>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">{{ 'Edit book #' ~ edit_id if edit_id else 'Add new book' }}</div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('update_book', id=edit_id) if edit_id else url_for('add_book') }}" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="title">Book title</label>
+          <input class="form-control" id="title" name="title" required minlength="2" maxlength="150" value="{{ form.title or '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="author">Author name</label>
+          <input class="form-control" id="author" name="author" required maxlength="60" pattern="[A-Za-z][A-Za-z .'\-]{1,59}" value="{{ form.author or '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="publisher">Publisher</label>
+          <input class="form-control" id="publisher" name="publisher" required minlength="2" maxlength="100" value="{{ form.publisher or '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="isbn">ISBN (10 or 13 digits)</label>
+          <input class="form-control" id="isbn" name="isbn" required pattern="[0-9Xx\- ]{10,17}" value="{{ form.isbn or '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="category">Category</label>
+          <select class="form-select" id="category" name="category" required>
+            <option value="">Select</option>
+            {% for c in categories %}<option value="{{ c }}" {{ 'selected' if form.category == c }}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="year">Publication year</label>
+          <input class="form-control" id="year" name="year" type="number" required min="1000" max="{{ year }}" value="{{ form.year or '' }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="total_qty">Total quantity</label>
+          <input class="form-control" id="total_qty" name="total_qty" type="number" required min="1" max="1000" value="{{ form.total_qty or '' }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="price">Price (₹)</label>
+          <input class="form-control" id="price" name="price" type="number" required min="0" max="999999.99" step="0.01" value="{{ form.price if form.price is defined else '' }}">
+        </div>
+        <div class="col-12">
+          <div class="form-text mb-2">Book ID, available quantity and status are managed automatically.</div>
+          <button class="btn btn-success" type="submit">{{ 'Save changes' if edit_id else 'Add book' }}</button>
+          {% if edit_id %}<a class="btn btn-outline-secondary" href="{{ url_for('index', section='books') }}">Cancel</a>{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="section" value="books">
+    <div class="col-md-5"><input class="form-control" type="search" name="q" placeholder="Search title, author, ISBN, category or Book ID" value="{{ args.q }}"></div>
+    <div class="col-md-3">
+      <select class="form-select" name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c }}" {{ 'selected' if args.category == c }}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="status">
+        <option value="">Any status</option>
+        <option value="Available" {{ 'selected' if args.status == 'Available' }}>Available</option>
+        <option value="Out of Stock" {{ 'selected' if args.status == 'Out of Stock' }}>Out of Stock</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid d-md-flex gap-2">
+      <button class="btn btn-dark" type="submit">Apply</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('index', section='books') }}">Reset</a>
+    </div>
+  </form>
+
+  <div class="table-responsive bg-white border rounded">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>ID</th><th>Title</th><th>Publisher</th><th>ISBN</th><th>Category</th><th>Year</th><th>Available / Total</th><th>Price</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for b in rows %}
+        <tr>
+          <td>{{ b.id }}</td>
+          <td>{{ b.title }}<br><small class="text-muted">{{ b.author }}</small></td>
+          <td>{{ b.publisher }}</td>
+          <td>{{ b.isbn }}</td>
+          <td><span class="badge text-bg-info">{{ b.category }}</span></td>
+          <td>{{ b.year }}</td>
+          <td>{{ b.available_qty }} / {{ b.total_qty }}</td>
+          <td>₹{{ b.price }}</td>
+          <td><span class="badge text-bg-{{ 'success' if b.status == 'Available' else 'danger' }}">{{ b.status }}</span></td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('index', section='books', edit=b.id, page=page, **url_args) }}">Edit</a>
+            <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#delb{{ b.id }}">Delete</button>
+            <div class="modal fade text-start" id="delb{{ b.id }}" tabindex="-1">
+              <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Delete book #{{ b.id }}?</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">"{{ b.title }}" and its issue history will be permanently removed.</div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep</button>
+                  <form method="post" action="{{ url_for('delete_book', id=b.id) }}"><button type="submit" class="btn btn-danger">Delete book</button></form>
+                </div>
+              </div></div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No books found. Add a book above or change your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('books', page, pages, total, url_args) }}
+  {% endif %}
+
+  {# ============================== STUDENTS ============================== #}
+  {% if section == 'students' %}
+  <h1 class="h4 mb-3">Students / Members</h1>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">{{ 'Edit student #' ~ edit_id if edit_id else 'Add new student' }}</div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('update_student', id=edit_id) if edit_id else url_for('add_student') }}" class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="name">Full name</label>
+          <input class="form-control" id="name" name="name" required maxlength="60" pattern="[A-Za-z][A-Za-z .'\-]{1,59}" value="{{ form.name or '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="phone">Phone (10 digits)</label>
+          <input class="form-control" id="phone" name="phone" type="tel" required maxlength="10" pattern="[6-9][0-9]{9}" title="10 digits starting with 6, 7, 8 or 9" value="{{ form.phone or '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control" id="email" name="email" type="email" required value="{{ form.email or '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="department">Department</label>
+          <select class="form-select" id="department" name="department" required>
+            <option value="">Select</option>
+            {% for d in departments %}<option value="{{ d }}" {{ 'selected' if form.department == d }}>{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="semester">Class / Semester</label>
+          <select class="form-select" id="semester" name="semester" required>
+            <option value="">Select</option>
+            {% for s in semesters %}<option value="{{ s }}" {{ 'selected' if form.semester == s }}>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="address">Address</label>
+          <input class="form-control" id="address" name="address" required minlength="5" maxlength="200" value="{{ form.address or '' }}">
+        </div>
+        <div class="col-12">
+          <div class="form-text mb-2">Student ID and registration date are set automatically.</div>
+          <button class="btn btn-success" type="submit">{{ 'Save changes' if edit_id else 'Add student' }}</button>
+          {% if edit_id %}<a class="btn btn-outline-secondary" href="{{ url_for('index', section='students') }}">Cancel</a>{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="section" value="students">
+    <div class="col-md-6"><input class="form-control" type="search" name="q" placeholder="Search name, phone, email or Student ID" value="{{ args.q }}"></div>
+    <div class="col-md-3">
+      <select class="form-select" name="department">
+        <option value="">All departments</option>
+        {% for d in departments %}<option value="{{ d }}" {{ 'selected' if args.department == d }}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-grid d-md-flex gap-2">
+      <button class="btn btn-dark" type="submit">Apply</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('index', section='students') }}">Reset</a>
+    </div>
+  </form>
+
+  <div class="table-responsive bg-white border rounded">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>ID</th><th>Name</th><th>Contact</th><th>Department</th><th>Class / Sem</th><th>Address</th><th>Registered</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td>{{ s.id }}</td>
+          <td>{{ s.name }}</td>
+          <td>{{ s.phone }}<br><small class="text-muted">{{ s.email }}</small></td>
+          <td><span class="badge text-bg-secondary">{{ s.department }}</span></td>
+          <td>{{ s.semester }}</td>
+          <td>{{ s.address }}</td>
+          <td>{{ s.reg_date }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('index', section='students', edit=s.id, page=page, **url_args) }}">Edit</a>
+            <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#dels{{ s.id }}">Delete</button>
+            <div class="modal fade text-start" id="dels{{ s.id }}" tabindex="-1">
+              <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Delete student #{{ s.id }}?</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">{{ s.name }} and their issue history will be permanently removed.</div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep</button>
+                  <form method="post" action="{{ url_for('delete_student', id=s.id) }}"><button type="submit" class="btn btn-danger">Delete student</button></form>
+                </div>
+              </div></div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No students found. Add a student above or change your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('students', page, pages, total, url_args) }}
+  {% endif %}
+
+  {# ============================ ISSUE & RETURN ============================ #}
+  {% if section == 'issues' %}
+  <h1 class="h4 mb-3">Issue &amp; Return</h1>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">Issue a book</div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('issue_book') }}" class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label" for="student_id">Student</label>
+          <select class="form-select" id="student_id" name="student_id" required>
+            <option value="">Select student</option>
+            {% for s in students_list %}<option value="{{ s.id }}" {{ 'selected' if form.student_id|string == s.id|string }}>#{{ s.id }} {{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="book_id">Book (only in-stock books)</label>
+          <select class="form-select" id="book_id" name="book_id" required>
+            <option value="">Select book</option>
+            {% for b in books_list %}<option value="{{ b.id }}" {{ 'selected' if form.book_id|string == b.id|string }}>#{{ b.id }} {{ b.title }} ({{ b.available_qty }} left)</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="issue_date">Issue date</label>
+          <input class="form-control" id="issue_date" name="issue_date" type="date" required max="{{ today }}" value="{{ form.issue_date or today }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="due_date">Due date (optional)</label>
+          <input class="form-control" id="due_date" name="due_date" type="date" value="{{ form.due_date or '' }}">
+          <div class="form-text">Leave blank for {{ loan_days }} days from the issue date.</div>
+        </div>
+        <div class="col-12">
+          <button class="btn btn-success" type="submit">Issue book</button>
+          <span class="text-muted ms-2">Late fine: ₹{{ fine_per_day }} per overdue day.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="section" value="issues">
+    <div class="col-md-6"><input class="form-control" type="search" name="q" placeholder="Search student, book title, Issue ID, Student ID or Book ID" value="{{ args.q }}"></div>
+    <div class="col-md-3">
+      <select class="form-select" name="status">
+        <option value="">All records</option>
+        <option value="Issued" {{ 'selected' if args.status == 'Issued' }}>Pending (not returned)</option>
+        <option value="Overdue" {{ 'selected' if args.status == 'Overdue' }}>Overdue</option>
+        <option value="Returned" {{ 'selected' if args.status == 'Returned' }}>Returned</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-grid d-md-flex gap-2">
+      <button class="btn btn-dark" type="submit">Apply</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('index', section='issues') }}">Reset</a>
+    </div>
+  </form>
+
+  <div class="table-responsive bg-white border rounded">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Issue ID</th><th>Student</th><th>Book</th><th>Issue date</th><th>Due date</th><th>Return date</th><th>Status</th><th>Fine</th><th class="text-end">Action</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>#{{ r.student_id }} {{ r.student_name }}</td>
+          <td>#{{ r.book_id }} {{ r.book_title }}</td>
+          <td>{{ r.issue_date }}</td>
+          <td>{{ r.due_date }}</td>
+          <td>{{ r.return_date or '–' }}</td>
+          <td>
+            {% if r.status == 'Returned' %}<span class="badge text-bg-success">Returned</span>
+            {% elif r.overdue %}<span class="badge text-bg-danger">Overdue ({{ r.late_days }} day{{ 's' if r.late_days != 1 }})</span>
+            {% else %}<span class="badge text-bg-warning">Issued</span>{% endif %}
+          </td>
+          <td class="{{ 'text-danger fw-semibold' if r.fine_now > 0 }}">₹{{ r.fine_now }}</td>
+          <td class="text-end">
+            {% if r.status == 'Issued' %}
+            <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#ret{{ r.id }}">Return</button>
+            <div class="modal fade text-start" id="ret{{ r.id }}" tabindex="-1">
+              <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <form method="post" action="{{ url_for('return_book', id=r.id) }}">
+                  <div class="modal-header"><h5 class="modal-title">Return "{{ r.book_title }}"</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body">
+                    <p class="mb-2">Student: {{ r.student_name }}<br>Due date: {{ r.due_date }}</p>
+                    <label class="form-label" for="rd{{ r.id }}">Return date</label>
+                    <input class="form-control" id="rd{{ r.id }}" name="return_date" type="date" required min="{{ r.issue_date }}" max="{{ today }}" value="{{ today }}">
+                    <div class="form-text">Fine: ₹{{ fine_per_day }} for every day after the due date.</div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Confirm return</button>
+                  </div>
+                </form>
+              </div></div>
+            </div>
+            {% else %}–{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-4">No issue records found. Issue a book above or change your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('issues', page, pages, total, url_args) }}
+  {% endif %}
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
